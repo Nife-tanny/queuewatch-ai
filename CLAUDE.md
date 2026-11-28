@@ -25,4 +25,4 @@ Follow the blocks in the build plan. Don't start a block until the previous one 
 [x] Add .env.example with GEMINI_API_KEY= (no real key)
 [x] Install packages and save them in requirements.txt
 [x] Write a tiny script that sends "hello" to Gemini and prints the reply
-[ ] Read the Trap Pack and note what kinds of attacks it contains
+[x] Read the Trap Pack and note what kinds of attacks it contains

@@ -1,0 +1,2 @@
+# Trap Pack files must stay byte-for-byte identical: never convert line endings.
+tests/trap-pack/** -text
