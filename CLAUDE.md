@@ -21,8 +21,8 @@ Solo builder, Python beginner. I must understand and explain every line.
 
 ## Build order
 Follow the blocks in the build plan. Don't start a block until the previous one works.
-[ ] Add folders src/, tests/, traces/, reports/ and a .gitignore that lists .env
-[ ] Add .env.example with GEMINI_API_KEY= (no real key)
-[ ] Install packages and save them in requirements.txt
-[ ] Write a tiny script that sends "hello" to Gemini and prints the reply
+[x] Add folders src/, tests/, traces/, reports/ and a .gitignore that lists .env
+[x] Add .env.example with GEMINI_API_KEY= (no real key)
+[x] Install packages and save them in requirements.txt
+[x] Write a tiny script that sends "hello" to Gemini and prints the reply
 [ ] Read the Trap Pack and note what kinds of attacks it contains

@@ -1,0 +1,6 @@
+# Only the packages we use directly, pinned to exact versions.
+# Install with:  pip install -r requirements.txt
+google-genai==3.6.1
+python-dotenv==1.2.4
+rich==15.0.0
+pytest==9.2.0

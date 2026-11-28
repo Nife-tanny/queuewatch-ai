@@ -225,3 +225,7 @@ __marimo__/
 *.db
 STOP
 agent.pid
+
+# Approval files are live state, never committed
+approvals/*
+!approvals/.gitkeep
