@@ -21,6 +21,7 @@ Solo builder, Python beginner. I must understand and explain every line.
 
 ## Build order
 Follow the blocks in the build plan. Don't start a block until the previous one works.
+Current block: 3
 [x] Add folders src/, tests/, traces/, reports/ and a .gitignore that lists .env
 [x] Add .env.example with GEMINI_API_KEY= (no real key)
 [x] Install packages and save them in requirements.txt
