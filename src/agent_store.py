@@ -1,4 +1,4 @@
-"""The agent's own tables in shop.db: outages, incidents and actions.
+"""The agent's own tables in shop.db: outages, incidents, actions and agent_state.
 
 This file only knows the *shape* of the tables, like shop_db.py does for the
 shop. Deciding what goes in them is grouping.py's and policy.py's job.
@@ -54,6 +54,18 @@ CREATE TABLE IF NOT EXISTS actions (
     real_time   TEXT NOT NULL,                  -- when the agent did it
     event_time  TEXT                            -- fake time of the failure that led to it
 );
+
+-- Where the watcher got to: the ID of the last shop event that was fully
+-- processed and logged. After a stop and reset, the agent carries on from
+-- the next event ID. IDs, not times: two events can share a time, but never an ID.
+-- Exactly one row: the CHECK makes a second row impossible.
+CREATE TABLE IF NOT EXISTS agent_state (
+    id            INTEGER PRIMARY KEY CHECK (id = 1),
+    last_event_id INTEGER NOT NULL
+);
+-- Start at 0 (nothing processed yet). OR IGNORE: on a restart the row
+-- already exists and is left exactly as it is.
+INSERT OR IGNORE INTO agent_state (id, last_event_id) VALUES (1, 0);
 """
 
 
@@ -75,3 +87,29 @@ def next_id(conn, table):
     prefix = ID_PREFIXES[table]  # an unknown table name fails here, not in SQL
     count = conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
     return f"{prefix}-{count + 1:03d}"
+
+
+def get_last_event_id(conn):
+    """The ID of the last shop event fully processed (0 if none yet)."""
+    return conn.execute("SELECT last_event_id FROM agent_state WHERE id = 1").fetchone()[0]
+
+
+def set_last_event_id(conn, event_id):
+    """Record that this event is finished. Call it only AFTER the event has been
+    fully processed and logged in the trace.
+
+    If the agent dies halfway through an event, this was never called, so that
+    event is processed again on restart. That's on purpose: redoing an event is
+    safe because policy.py checks action history; skipping one is not.
+
+    The ID may only move forward. Moving it back would process events twice.
+    """
+    cursor = conn.execute(
+        "UPDATE agent_state SET last_event_id = ? WHERE id = 1 AND last_event_id < ?",
+        (event_id, event_id),
+    )
+    if cursor.rowcount == 0:  # the WHERE didn't match: the new ID isn't bigger
+        raise ValueError(
+            f"last_event_id can only move forward (now {get_last_event_id(conn)}, got {event_id})"
+        )
+    conn.commit()  # on disk straight away, together with anything done for this event
