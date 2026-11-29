@@ -305,6 +305,17 @@ def test_normal_scenario_opens_no_outage():
     conn.close()
 
 
+def test_otp_outage_scenario_opens_only_the_otp_outage():
+    conn = group_whole_run("otp_outage")
+    # Exactly one outage, on the OTP queue. The six planted payment timeouts
+    # are spaced out, so each is an isolated incident, not a payments outage.
+    assert [(o["id"], o["queue"]) for o in outages(conn)] == [("OUTAGE-001", "otp_emails")]
+    timeouts = [i for i in incidents(conn) if i["error_kind"] == "GatewayTimeout"]
+    assert len(timeouts) == 6
+    assert all(i["outage_id"] is None for i in timeouts)
+    conn.close()
+
+
 def test_otp_outage_scenario_gives_one_chained_otp_outage():
     conn = group_whole_run("otp_outage")
     otp = [o for o in outages(conn) if o["queue"] == "otp_emails"]

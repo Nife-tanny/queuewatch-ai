@@ -20,13 +20,17 @@ OUTAGE_END = "2026-11-28T09:50:00Z"
 # Planted payment timeouts for the demo, chosen by transaction ID so they are
 # the same with every seed. True = the provider charged the card anyway.
 # They only apply to the first attempt; a retry gets a normal roll.
+#
+# Spaced at least 10 minutes apart (payment times with seed 42), so each one
+# sits alone in its own 10-minute window and never adds up to a payments
+# outage (5 failures in one window). The demo's only outage is the OTP one.
 PLANTED_TIMEOUTS = {
-    "txn_0012": True,
-    "txn_0137": True,
-    "txn_0264": True,
-    "txn_0059": False,
-    "txn_0176": False,
-    "txn_0291": False,
+    "txn_0048": True,   # 09:05:55
+    "txn_0059": False,  # 09:20:21
+    "txn_0049": False,  # 09:34:02
+    "txn_0012": True,   # 09:48:41
+    "txn_0137": True,   # 09:59:07
+    "txn_0176": False,  # 10:25:41
 }
 
 # Background failure rates: a few random failures, like any real shop has.
@@ -39,9 +43,9 @@ SCENARIOS = {
     },
     "otp_outage": {
         "otp_crash_rate": 0.01,
-        "payment_timeout_rate": 0.03,  # background noise
+        "payment_timeout_rate": 0,     # no random timeouts: only the planted ones
         "otp_outage": True,            # every OTP attempted in the window fails
-        "planted_timeouts": PLANTED_TIMEOUTS,  # plus 3 charged, 3 not charged
+        "planted_timeouts": PLANTED_TIMEOUTS,  # exactly 3 charged, 3 not charged
     },
 }
 

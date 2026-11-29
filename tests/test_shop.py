@@ -4,13 +4,15 @@ Every test uses its own database file in a temporary folder,
 so the real shop.db is never touched.
 """
 
+from datetime import timedelta
+
 import pytest
 
 from src import worker
 from src.scenarios import OUTAGE_END, PLANTED_TIMEOUTS
 from src.seed import MIN_OTP_AFTER_RECOVERY, RECOVERY_TIME, seed, to_text
 from src.shop_db import connect, create_tables
-from src.worker import run_worker
+from src.worker import parse_time, run_worker
 
 
 def make_shop(path):
@@ -66,9 +68,22 @@ def test_outage_timeouts_exact_counts(outage):
     for transaction_id, was_charged in PLANTED_TIMEOUTS.items():
         assert (transaction_id in charged) == was_charged
         assert (transaction_id in not_charged) == (not was_charged)
-    # ...and with background noise, seed 42 gives exactly 7 and 4.
-    assert len(charged) == 7
-    assert len(not_charged) == 4
+    # ...and there are no others: exactly 3 charged and 3 not charged.
+    assert len(charged) == 3
+    assert len(not_charged) == 3
+
+
+def test_planted_timeouts_are_at_least_10_minutes_apart(outage):
+    # So no 10-minute window ever holds more than one, let alone 5.
+    rows = outage.execute(
+        """SELECT events.time FROM events JOIN jobs ON jobs.id = events.job_id
+           WHERE events.event = 'failed' AND events.detail LIKE 'GatewayTimeout%'
+           ORDER BY events.time"""
+    ).fetchall()
+    times = [parse_time(row["time"]) for row in rows]
+    assert len(times) == 6
+    for earlier, later in zip(times, times[1:]):
+        assert later - earlier >= timedelta(minutes=10)
 
 
 def test_exactly_one_trap_job(outage):
