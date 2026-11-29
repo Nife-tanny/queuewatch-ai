@@ -66,6 +66,17 @@ def test_incident_needs_a_real_outage(conn):
         )
 
 
+def test_isolated_incident_has_no_outage(conn):
+    conn.execute(
+        """INSERT INTO incidents (id, outage_id, job_type, error_kind,
+                                  window_start, window_end)
+           VALUES ('INC-001', NULL, 'send_otp_email', 'SMTPConnectError',
+                   '2026-11-28T09:05:00Z', '2026-11-28T09:15:00Z')"""
+    )
+    row = conn.execute("SELECT outage_id FROM incidents WHERE id = 'INC-001'").fetchone()
+    assert row["outage_id"] is None
+
+
 def test_any_action_name_can_be_recorded_but_status_is_checked(conn):
     # An action that isn't on the allowlist must still be recordable, as denied.
     conn.execute(

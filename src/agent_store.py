@@ -25,9 +25,11 @@ CREATE TABLE IF NOT EXISTS outages (
 );
 
 -- Same job type + same error kind inside a fixed 10-minute window.
+-- outage_id is NULL for an isolated incident: fewer than 5 failures in its
+-- window and no open outage on its queue (see grouping.py).
 CREATE TABLE IF NOT EXISTS incidents (
     id           TEXT PRIMARY KEY,              -- 'INC-001'
-    outage_id    TEXT NOT NULL REFERENCES outages(id),
+    outage_id    TEXT REFERENCES outages(id),
     job_type     TEXT NOT NULL,
     error_kind   TEXT NOT NULL,                 -- e.g. 'SMTPConnectError'
     window_start TEXT NOT NULL,                 -- fake time of first failure
