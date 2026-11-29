@@ -1,10 +1,12 @@
 """Tests for src/grouping.py: incidents, outages and recovery."""
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
 from src import agent_store, grouping
+from src.trace import Trace
 from src.scenarios import SMTP_ERROR, validate
 from src.seed import TRAP_EMAIL, seed
 from src.shop_db import connect, create_tables
@@ -253,6 +255,35 @@ def test_recovery_closes_the_old_incident_window(conn):
     # ...and the old incident's count doesn't grow after the fact.
     old = conn.execute("SELECT * FROM incidents WHERE id = 'INC-001'").fetchone()
     assert len(grouping.incident_failures(conn, old, up_to_event_id=999)) == 5
+
+
+def test_closing_a_window_early_is_logged(conn, tmp_path):
+    make_outage(conn)
+    trace = Trace(folder=tmp_path)
+    for n in range(20):
+        event_id = add_event(conn, at(1, n), "succeeded")
+        grouping.resolve_if_recovered(conn, "otp_emails", event_id, trace=trace)
+
+    lines = [json.loads(line) for line in trace.path.read_text(encoding="utf-8").splitlines()]
+    assert len(lines) == 1  # one incident window closed, logged once
+    line = lines[0]
+    assert line["step"] == "incident_window_closed_early"
+    assert line["event_time"] == at(1, 19)
+    assert line["incident_id"] == "INC-001"
+    assert line["outage_id"] == "OUTAGE-001"
+    assert line["planned_window_end"] == at(10)
+    assert line["new_window_end"] == at(1, 19)
+
+
+def test_window_that_already_ended_is_not_logged(conn, tmp_path):
+    # INC-001's window (09:20-09:30) is long over when recovery comes at 09:41.
+    make_outage(conn)
+    trace = Trace(folder=tmp_path)
+    for n in range(20):
+        event_id = add_event(conn, at(21, n), "succeeded")
+        grouping.resolve_if_recovered(conn, "otp_emails", event_id, trace=trace)
+    assert outages(conn)[0]["status"] == "resolved"
+    assert not trace.path.exists()  # nothing was logged, so no file was written
 
 
 def test_paused_queue_cannot_recover_until_a_human_resumes_it(conn):

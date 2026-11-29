@@ -167,12 +167,14 @@ def assign(conn, event_id):
 
 # --- Recovery ---------------------------------------------------------------
 
-def resolve_if_recovered(conn, queue, up_to_event_id):
+def resolve_if_recovered(conn, queue, up_to_event_id, trace=None):
     """Resolve the queue's open outage if it has recovered.
 
     Recovered means: the queue is not paused, and the last 20 finished jobs on
     it (up to up_to_event_id) all succeeded. Returns the resolved outage's ID,
     or None if nothing changed.
+
+    trace: if given, every incident window that this closes early is logged.
     """
     outage = open_outage(conn, queue)
     if outage is None:
@@ -207,8 +209,17 @@ def resolve_if_recovered(conn, queue, up_to_event_id):
     # ends now. (This only ever shortens a window, never extends it.)
     # Without this, a new failure inside an old window would join a resolved
     # outage, and the old incident's counts would keep growing.
-    conn.execute(
-        "UPDATE incidents SET window_end = ? WHERE outage_id = ? AND window_end > ?",
-        (resolved_at, outage["id"], resolved_at),
-    )
+    still_open = conn.execute(
+        "SELECT id, window_end FROM incidents WHERE outage_id = ? AND window_end > ?",
+        (outage["id"], resolved_at),
+    ).fetchall()
+    for incident in still_open:
+        conn.execute("UPDATE incidents SET window_end = ? WHERE id = ?",
+                     (resolved_at, incident["id"]))
+        if trace is not None:
+            trace.log("incident_window_closed_early", event_time=resolved_at,
+                      incident_id=incident["id"], outage_id=outage["id"],
+                      planned_window_end=incident["window_end"],
+                      new_window_end=resolved_at,
+                      reason="outage recovered before the 10-minute window ended")
     return outage["id"]
