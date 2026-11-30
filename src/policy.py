@@ -133,6 +133,8 @@ def rule_pause_queue(facts, history):
         return deny("the outage is over: the approved pause is no longer needed")
     if not has(history, "request_pause", ("approved",), outage):
         return deny(f"no approved pause request for {outage}")
+    if has(history, "pause_queue", ("approved", "executed"), outage):
+        return deny(f"the pause for {outage} was already carried out")
     if facts.queue_status == "paused":
         return deny("the queue is already paused (live state)")
     return allow(f"human-approved pause during {outage}")
@@ -180,6 +182,8 @@ def rule_retry_payment(facts, history):
     """Carry out a payment retry a human has approved (ledger re-checked now)."""
     if not has(history, "request_payment_retry", ("approved",)):
         return deny("no approved retry request for this payment")
+    if has(history, "retry_payment", ("approved", "executed")):
+        return deny("this payment retry was already carried out")
     blocker = payment_retry_blockers(facts)
     if blocker:
         return deny(blocker)

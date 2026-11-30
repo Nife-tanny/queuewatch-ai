@@ -205,6 +205,17 @@ def test_approved_payment_retry_rechecks_the_ledger():
     assert verdict("retry_payment", "job:20", payment_job(), []) == DENY  # never approved
 
 
+def test_approved_actions_are_never_carried_out_twice():
+    # The execution row is written as 'approved' before acting. If the agent
+    # crashes there, the human's approval is still on file, but the policy
+    # sees the execution row and refuses to run it again.
+    pause = [row("request_pause", "approved", "OUTAGE-001"),
+             row("pause_queue", "approved", "OUTAGE-001")]
+    assert verdict("pause_queue", "queue:otp_emails", otp_queue(), pause) == DENY
+    retry = [row("request_payment_retry", "approved"), row("retry_payment", "approved")]
+    assert verdict("retry_payment", "job:20", payment_job(), retry) == DENY
+
+
 def test_bad_data_payment_is_never_retried():
     bad = payment_job(job_error_kind="ValidationError")
     assert verdict("request_payment_retry", "job:20", bad) == DENY
