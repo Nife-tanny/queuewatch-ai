@@ -139,3 +139,14 @@ def test_outage_report_is_rewritten_in_place(conn, tmp_path):
     assert "| Failed jobs | 6 |" in markdown  # the latest numbers
     assert "| INC-001 | SMTPConnectError |" in markdown
     assert "[INC-001.md](INC-001.md)" in markdown
+
+
+def test_ai_section_says_when_it_was_written(conn, tmp_path):
+    add_failure(conn, 7)
+    store_analysis(conn, "INC-001", ANALYSIS)
+    for second in range(8, 12):  # the incident grows after the analysis
+        add_failure(conn, second)
+    markdown = LocalMarkdownRecord(tmp_path).write_incident(
+        gather_incident(conn, "INC-001")).read_text(encoding="utf-8")
+    assert "Analysis written at the incident's first failure (2026-11-28 09:20:07)." in markdown
+    assert "| Failed jobs | 5 |" in markdown  # the table is current

@@ -206,6 +206,9 @@ Counted by QueueWatch from the shop's own data. The AI never produces these numb
 
 ## AI analysis
 
+Analysis written at the incident's first failure ({shop_time(inc['window_start'])}).
+The numbers above are recounted on every update; the AI's words are not.
+
 {analysis}
 
 ## Injection check
