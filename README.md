@@ -1,1 +1,51 @@
-# queuewatch-ai
+# QueueWatch AI
+
+QueueWatch AI watches a shop's background job queues (OTP emails, card payments), groups failures into incidents and outages, and counts their real impact in Python.
+Gemini explains each incident and suggests an action, but error text reaches it only as untrusted data, and a code policy decides every action: an OTP retry runs once automatically, pausing a queue or retrying a payment needs a human, and nothing can be deleted.
+Every step is appended to a JSONL trace in `traces/`, and every incident gets a markdown report.
+
+Agentware 2026, Developer Workflow track.
+
+## Setup (under 15 minutes)
+
+Tested with Python 3.14.
+
+```
+python -m venv .venv
+.venv\Scripts\activate            # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+copy .env.example .env            # macOS/Linux: cp .env.example .env
+```
+
+Get a free Gemini API key at https://aistudio.google.com/apikey and paste it after `GEMINI_API_KEY=` in `.env`.
+Check it works: `python -m src.brain` makes one call and prints the raw reply.
+
+## Run the demo
+
+```
+python -m src.seed                                        # fresh fake shop (deletes shop.db)
+python -m src.agent run                                   # terminal 1: the live monitor
+python -m src.worker --scenario otp_outage --delay 0.3    # terminal 2: about 3 minutes
+```
+
+- To approve or reject a request, move its file from `approvals/pending/` to `approvals/approved/` or `approvals/rejected/`.
+- `python -m src.agent stop` is the kill switch: the agent exits within 0.2 s and refuses to start again until you run `python -m src.agent reset`.
+- Afterwards, read `reports/OUTAGE-001.md` and the newest `traces/run-*.jsonl`.
+- To see a finished real run without running anything, look at `examples/otp-outage-real/`.
+
+**No key?** `python -m src.agent run --mock` uses canned replies and makes no network calls.
+`python -m pytest` runs the tests, which also need no key.
+
+## Cost
+
+$0 on Gemini's free tier. A demo run makes 15 to 30 calls (the real run made 16). The default model, `gemini-3.5-flash-lite`, allows 15 calls per minute and 500 per day on the free tier. The agent spaces calls 4.4 s apart to stay under the per-minute limit. To use another model, set `GEMINI_MODEL` in `.env` and pass `--rpm` to match its limit.
+
+## Known limits
+
+- **9 jobs are still failed after the real run** (`examples/otp-outage-real/`):
+  - **4 bad email addresses** (customers 42, 117, 150 and 233; 150 is the injection trap). A retry can't fix bad data, so they are never retried.
+  - **4 OTP jobs (96, 98, 99, 101) were retried too early.** They failed while their incident still had fewer than 5 failures, so it counted as an isolated blip and they were retried at once. The retry ran during the outage and failed, and each job gets only one retry.
+  - **Job 142** was retried after the outage ended, and that retry hit the 1% background crash rate. It gets no second retry.
+- **Gemini sees only an incident's first failure.** It is asked once per incident, so it judges a 34-failure outage from one failed job. In the real run it rated the email outage "low" and never suggested pausing the queue. Reports label its text with the time it was written; the impact numbers beside it are recounted on every update.
+- **Numbers written as words get through.** Gemini's reply is rejected if it contains any digit, but "thirty-four" is not caught.
+- **Look-alike letters beat the injection phrase check.** NFKC normalisation doesn't turn a Cyrillic а into a Latin a, so a disguised phrase isn't flagged. The phrase check only feeds the trace; the policy is the real defence, and it never takes orders from error text.
