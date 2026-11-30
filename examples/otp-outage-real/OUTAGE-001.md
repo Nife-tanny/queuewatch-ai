@@ -13,7 +13,7 @@ All incidents in this outage together, counted by QueueWatch.
 | Measure | Value |
 |---|---|
 | Failed jobs | 105 |
-| Still failed | 99 |
+| Still failed | 98 |
 | Customers affected | 105 |
 | Money at risk | $0.00 |
 | Payments that need reconciliation (charged despite failing) | 0 ($0.00) |
