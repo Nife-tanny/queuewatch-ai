@@ -233,3 +233,7 @@ approvals/*
 # Reports are rewritten on every run; examples/ keeps a committed sample
 # (leading / = only the top-level folder, not tests/trap-pack/runs/*/reports/)
 /reports/
+
+# Run traces can hold secrets the redactor misses (see SAFETY.md);
+# examples/otp-outage-real/traces/ keeps a committed, reviewed sample
+/traces/*.jsonl

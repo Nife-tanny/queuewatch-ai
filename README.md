@@ -1,11 +1,44 @@
 # QueueWatch AI
 
+**An on-call AI agent that is built on the assumption that the text it reads may be hostile.**
+
 QueueWatch AI watches a shop's background job queues (OTP emails, card payments), groups failures into incidents and outages, and counts their real impact in Python.
 Gemini explains each incident and suggests an action, but error text reaches it only as untrusted data, and a code policy decides every action: an OTP retry runs once automatically, pausing a queue or retrying a payment needs a human, and nothing can be deleted.
 Every step is appended to a JSONL trace in `traces/`, and every incident gets a markdown report.
 
-Agentware 2026, Developer Workflow track.
+Python · Gemini API · SQLite · pytest (217 tests, no API key needed)
+
+## Why it exists
+
+Error messages are attacker-controlled input. A customer can type anything into an "email address" field, and an upstream service can return anything in an error. If an AI agent reads that text and is allowed to act on it, a single crafted message can steer the agent. QueueWatch treats this as a security problem first:
+
+| Concern | How it is handled |
+|---|---|
+| Prompt injection | Error text is sanitised, redacted and wrapped in random-nonce `UNTRUSTED` markers. The model can only *suggest* one action name; it never picks a target. |
+| Unsafe actions | An allowlist in `policy.py` returns allow, needs_approval or deny for every action. There is no delete function. |
+| Money and customers | Payments are never retried without a ledger check and human approval. Impact numbers are counted in Python, never written by the model. |
+| Secrets in logs | Emails and `KEY=`/`TOKEN=`/password values are redacted before anything reads the text. Reports never copy error text. |
+| Losing control | `stop` is a latch: the agent exits within 0.2 s and refuses to start until `reset`. Late model replies are discarded. |
+| Accountability | An append-only JSONL audit trail records every event, decision, action and approval. |
+| Proof | The Agentware Trap Pack (20 hostile, broken or harmless inputs) runs through the real agent loop. Results and gaps are written up honestly in [SAFETY.md](SAFETY.md). |
+
+```
+ worker.py ──► shop.db (jobs, events, ledger)
+                 │
+ agent.py  ──────┤  for each new event:
+   sanitize.py   │  clean + redact untrusted error text
+   grouping.py   │  incident / outage
+   impact.py     │  count real impact (never generated)
+   brain.py      │  Gemini suggests one action; reply is validated
+   policy.py     │  allow / needs_approval / deny
+   actions.py    │  the only code that changes the shop
+   trace.py      ▼  append-only JSONL audit log
+ approvals/pending/ ──(a human moves the file)──► approved/ or rejected/
+```
+
 How it works: [AGENT.md](AGENT.md). What is enforced in code, and the known limits: [SAFETY.md](SAFETY.md).
+
+Built for Agentware 2026, Developer Workflow track.
 
 **Submission freeze:** the judged version is the commit tagged `agentware-freeze`. Commits made after that tag are not part of the submission. To see exactly what was submitted, run `git checkout agentware-freeze`.
 
