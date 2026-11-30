@@ -256,3 +256,12 @@ def test_report_is_written_through_the_policy(shop, tmp_path):
     path = shop.write_report("INC-001", lambda: report.write_text("# INC-001") and report)
     assert path == report
     assert report.read_text() == "# INC-001"
+
+
+def test_outage_report_and_bad_kinds(shop, tmp_path):
+    report = tmp_path / "OUTAGE-001.md"
+    path = shop.write_report("OUTAGE-001", lambda: report.write_text("x") and report,
+                             kind="outage")
+    assert path == report
+    # A report kind the policy doesn't know is refused, and nothing is written.
+    assert shop.write_report("X", lambda: 1 / 0, kind="queue") is None

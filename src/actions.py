@@ -187,9 +187,12 @@ class Actions:
         self.trace.log("ledger_checked", event_time=event_time, target=target, **result)
         return result
 
-    def write_report(self, incident_id, write, event_time=None):
-        """Write a report through the given function (records.py), if allowed."""
-        target = f"incident:{incident_id}"
+    def write_report(self, report_id, write, event_time=None, kind="incident"):
+        """Write a report through the given function (records.py), if allowed.
+
+        kind is "incident" (INC-001) or "outage" (OUTAGE-001).
+        """
+        target = f"{kind}:{report_id}"
         decision = policy.check(self.conn, "write_report", target, self.stop_file)
         if not decision.allowed:
             self.trace.log("policy_decision", event_time=event_time, action="write_report",
