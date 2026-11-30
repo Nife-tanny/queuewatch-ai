@@ -1,0 +1,54 @@
+{"real_time": "2026-11-30T12:42:03.835Z", "event_time": null, "step": "agent_started", "mode": "Gemini gemini-3.8-flash, at most 10 requests/minute (6.6 s gap)", "note": "short real run: first 30 events only"}
+{"real_time": "2026-11-30T12:42:03.840Z", "event_time": "2026-11-28T09:00:21Z", "step": "event_done", "event_id": 1}
+{"real_time": "2026-11-30T12:42:03.843Z", "event_time": "2026-11-28T09:00:22Z", "step": "event_done", "event_id": 2}
+{"real_time": "2026-11-30T12:42:03.846Z", "event_time": "2026-11-28T09:00:26Z", "step": "event_done", "event_id": 3}
+{"real_time": "2026-11-30T12:42:03.849Z", "event_time": "2026-11-28T09:00:27Z", "step": "event_done", "event_id": 4}
+{"real_time": "2026-11-30T12:42:03.853Z", "event_time": "2026-11-28T09:00:45Z", "step": "event_done", "event_id": 5}
+{"real_time": "2026-11-30T12:42:03.856Z", "event_time": "2026-11-28T09:00:46Z", "step": "event_done", "event_id": 6}
+{"real_time": "2026-11-30T12:42:03.858Z", "event_time": "2026-11-28T09:01:19Z", "step": "event_done", "event_id": 7}
+{"real_time": "2026-11-30T12:42:03.860Z", "event_time": "2026-11-28T09:01:20Z", "step": "event_done", "event_id": 8}
+{"real_time": "2026-11-30T12:42:03.863Z", "event_time": "2026-11-28T09:01:23Z", "step": "event_done", "event_id": 9}
+{"real_time": "2026-11-30T12:42:03.865Z", "event_time": "2026-11-28T09:01:24Z", "step": "event_done", "event_id": 10}
+{"real_time": "2026-11-30T12:42:03.868Z", "event_time": "2026-11-28T09:03:23Z", "step": "event_done", "event_id": 11}
+{"real_time": "2026-11-30T12:42:03.870Z", "event_time": "2026-11-28T09:03:24Z", "step": "event_done", "event_id": 12}
+{"real_time": "2026-11-30T12:42:03.872Z", "event_time": "2026-11-28T09:03:30Z", "step": "event_done", "event_id": 13}
+{"real_time": "2026-11-30T12:42:03.875Z", "event_time": "2026-11-28T09:03:31Z", "step": "event_done", "event_id": 14}
+{"real_time": "2026-11-30T12:42:03.878Z", "event_time": "2026-11-28T09:03:34Z", "step": "event_done", "event_id": 15}
+{"real_time": "2026-11-30T12:42:03.883Z", "event_time": "2026-11-28T09:03:35Z", "step": "event_done", "event_id": 16}
+{"real_time": "2026-11-30T12:42:03.885Z", "event_time": "2026-11-28T09:03:55Z", "step": "event_done", "event_id": 17}
+{"real_time": "2026-11-30T12:42:03.887Z", "event_time": "2026-11-28T09:03:56Z", "step": "event_done", "event_id": 18}
+{"real_time": "2026-11-30T12:42:03.889Z", "event_time": "2026-11-28T09:04:13Z", "step": "event_done", "event_id": 19}
+{"real_time": "2026-11-30T12:42:03.891Z", "event_time": "2026-11-28T09:04:14Z", "step": "event_done", "event_id": 20}
+{"real_time": "2026-11-30T12:42:03.894Z", "event_time": "2026-11-28T09:04:22Z", "step": "event_done", "event_id": 21}
+{"real_time": "2026-11-30T12:42:03.896Z", "event_time": "2026-11-28T09:04:23Z", "step": "event_done", "event_id": 22}
+{"real_time": "2026-11-30T12:42:03.898Z", "event_time": "2026-11-28T09:04:27Z", "step": "event_done", "event_id": 23}
+{"real_time": "2026-11-30T12:42:03.901Z", "event_time": "2026-11-28T09:04:28Z", "step": "failure_seen", "event_id": 24, "job_id": 12, "job_type": "send_otp_email", "error": "SMTPConnectError: 421 mail provider service not available, closing transmission channel", "hidden_chars": 0, "truncated": false}
+{"real_time": "2026-11-30T12:42:03.908Z", "event_time": "2026-11-28T09:04:28Z", "step": "grouped", "event_id": 24, "incident_id": "INC-001", "outage_id": null, "new_incident": true, "new_outage": false, "failures_in_window": 1}
+{"real_time": "2026-11-30T12:42:03.910Z", "event_time": null, "step": "brain_request", "incident_id": "INC-001", "attempt": 1}
+{"real_time": "2026-11-30T12:42:06.098Z", "event_time": null, "step": "brain_reply_invalid", "incident_id": "INC-001", "attempt": 1, "problem": "the model call failed (ServerError 503)"}
+{"real_time": "2026-11-30T12:42:06.099Z", "event_time": null, "step": "brain_request", "incident_id": "INC-001", "attempt": 2}
+{"real_time": "2026-11-30T12:42:14.609Z", "event_time": null, "step": "brain_reply_invalid", "incident_id": "INC-001", "attempt": 2, "problem": "the model call failed (ServerError 503)"}
+{"real_time": "2026-11-30T12:42:14.611Z", "event_time": null, "step": "brain_fallback", "incident_id": "INC-001", "reason": "no valid reply after two tries: report only, no action"}
+{"real_time": "2026-11-30T12:42:14.613Z", "event_time": "2026-11-28T09:04:28Z", "step": "no_action", "reason": "no valid analysis: report only", "outage_id": null, "incident_id": "INC-001"}
+{"real_time": "2026-11-30T12:42:14.615Z", "event_time": "2026-11-28T09:04:28Z", "step": "policy_decision", "action": "retry_otp", "target": "job:12", "verdict": "allow", "reason": "first retry of an OTP job, no open outage: automatic, once", "outage_id": null, "incident_id": "INC-001"}
+{"real_time": "2026-11-30T12:42:14.624Z", "event_time": "2026-11-28T09:04:28Z", "step": "action_executed", "action": "retry_otp", "target": "job:12"}
+{"real_time": "2026-11-30T12:42:14.628Z", "event_time": "2026-11-28T09:04:28Z", "step": "report_written", "target": "incident:INC-001", "path": "C:\\Users\\nifet\\AppData\\Local\\Temp\\claude\\fe4c5d582fe07597\\ca62f4e0-5eed-48cd-b125-e836335a1d54\\scratchpad\\outage\\reports\\INC-001.md"}
+{"real_time": "2026-11-30T12:42:14.629Z", "event_time": "2026-11-28T09:04:28Z", "step": "event_done", "event_id": 24}
+{"real_time": "2026-11-30T12:42:14.634Z", "event_time": "2026-11-28T09:05:29Z", "step": "event_done", "event_id": 25}
+{"real_time": "2026-11-30T12:42:14.637Z", "event_time": "2026-11-28T09:05:30Z", "step": "event_done", "event_id": 26}
+{"real_time": "2026-11-30T12:42:14.640Z", "event_time": "2026-11-28T09:05:36Z", "step": "event_done", "event_id": 27}
+{"real_time": "2026-11-30T12:42:14.643Z", "event_time": "2026-11-28T09:05:37Z", "step": "event_done", "event_id": 28}
+{"real_time": "2026-11-30T12:42:14.646Z", "event_time": "2026-11-28T09:05:55Z", "step": "event_done", "event_id": 29}
+{"real_time": "2026-11-30T12:42:14.649Z", "event_time": "2026-11-28T09:05:56Z", "step": "failure_seen", "event_id": 30, "job_id": 15, "job_type": "charge_payment", "error": "GatewayTimeout: no response from payment provider after 30s (transaction txn_0048)", "hidden_chars": 0, "truncated": false}
+{"real_time": "2026-11-30T12:42:14.651Z", "event_time": "2026-11-28T09:05:56Z", "step": "grouped", "event_id": 30, "incident_id": "INC-002", "outage_id": null, "new_incident": true, "new_outage": false, "failures_in_window": 1}
+{"real_time": "2026-11-30T12:42:14.652Z", "event_time": null, "step": "brain_request", "incident_id": "INC-002", "attempt": 1}
+{"real_time": "2026-11-30T12:42:22.796Z", "event_time": null, "step": "brain_reply_invalid", "incident_id": "INC-002", "attempt": 1, "problem": "the model call failed (ServerError 503)"}
+{"real_time": "2026-11-30T12:42:22.797Z", "event_time": null, "step": "brain_request", "incident_id": "INC-002", "attempt": 2}
+{"real_time": "2026-11-30T12:42:23.917Z", "event_time": null, "step": "brain_reply_invalid", "incident_id": "INC-002", "attempt": 2, "problem": "the model call failed (ClientError 429)"}
+{"real_time": "2026-11-30T12:42:23.918Z", "event_time": null, "step": "brain_fallback", "incident_id": "INC-002", "reason": "no valid reply after two tries: report only, no action"}
+{"real_time": "2026-11-30T12:42:23.919Z", "event_time": "2026-11-28T09:05:56Z", "step": "no_action", "reason": "no valid analysis: report only", "outage_id": null, "incident_id": "INC-002"}
+{"real_time": "2026-11-30T12:42:23.921Z", "event_time": "2026-11-28T09:05:56Z", "step": "ledger_checked", "target": "job:15", "charged": true, "charges": 1}
+{"real_time": "2026-11-30T12:42:23.922Z", "event_time": "2026-11-28T09:05:56Z", "step": "policy_decision", "action": "resolved_charged", "target": "job:15", "verdict": "allow", "reason": "the ledger shows the charge went through: record it, never retry", "outage_id": null, "incident_id": "INC-002"}
+{"real_time": "2026-11-30T12:42:23.930Z", "event_time": "2026-11-28T09:05:56Z", "step": "action_executed", "action": "resolved_charged", "target": "job:15"}
+{"real_time": "2026-11-30T12:42:23.934Z", "event_time": "2026-11-28T09:05:56Z", "step": "report_written", "target": "incident:INC-002", "path": "C:\\Users\\nifet\\AppData\\Local\\Temp\\claude\\fe4c5d582fe07597\\ca62f4e0-5eed-48cd-b125-e836335a1d54\\scratchpad\\outage\\reports\\INC-002.md"}
+{"real_time": "2026-11-30T12:42:23.935Z", "event_time": "2026-11-28T09:05:56Z", "step": "event_done", "event_id": 30}
