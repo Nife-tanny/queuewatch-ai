@@ -231,4 +231,5 @@ approvals/*
 !approvals/.gitkeep
 
 # Reports are rewritten on every run; examples/ keeps a committed sample
-reports/
+# (leading / = only the top-level folder, not tests/trap-pack/runs/*/reports/)
+/reports/
