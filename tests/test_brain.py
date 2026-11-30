@@ -218,3 +218,116 @@ def test_mock_complains_when_its_script_runs_out():
     client.generate("s", "u")
     with pytest.raises(RuntimeError):
         client.generate("s", "u")
+
+
+# --- The real client, with the network replaced by a fake --------------------
+
+from google.genai import errors
+
+from src.brain import GeminiClient, REPLY_FIELDS, min_gap_seconds, reply_schema
+
+
+class FakeModels:
+    """Stands in for client.models: records each request, replies from a script."""
+
+    def __init__(self, replies):
+        self.replies = list(replies)
+        self.requests = []
+
+    def generate_content(self, model, contents, config):
+        self.requests.append({"model": model, "contents": contents, "config": config})
+        reply = self.replies.pop(0)
+        if isinstance(reply, Exception):
+            raise reply
+
+        class Response:
+            text = reply
+        return Response()
+
+
+class FakeGenai:
+    def __init__(self, replies):
+        self.models = FakeModels(replies)
+
+
+class FakeClock:
+    """Time that only moves when sleep() is called or we move it by hand."""
+
+    def __init__(self):
+        self.now = 1000.0
+        self.slept = []
+
+    def clock(self):
+        return self.now
+
+    def sleep(self, seconds):
+        self.slept.append(seconds)
+        self.now += seconds
+
+
+def gemini(replies, rpm=10):
+    fake, clock = FakeGenai(replies), FakeClock()
+    client = GeminiClient(rpm=rpm, client=fake, sleep=clock.sleep, clock=clock.clock)
+    return client, fake.models, clock
+
+
+def test_request_uses_json_mode_schema_and_temperature_0():
+    client, models, _ = gemini([good_reply()])
+    prompt = build_prompt(make_case(), nonce=NONCE)
+    assert client.generate(prompt.system, prompt.user) == good_reply()
+    request = models.requests[0]
+    config = request["config"]
+    assert request["model"] == "gemini-3.8-flash"
+    assert request["contents"] == prompt.user          # the incident data
+    assert config.system_instruction == prompt.system  # the rules, separately
+    assert config.temperature == 0
+    assert config.response_mime_type == "application/json"
+    assert config.response_json_schema == reply_schema()
+
+
+def test_schema_matches_what_validate_checks():
+    schema = reply_schema()
+    assert set(schema["required"]) == set(REPLY_FIELDS) == set(schema["properties"])
+    assert schema["additionalProperties"] is False
+    assert schema["properties"]["severity"]["enum"] == ["low", "medium", "high", "critical"]
+    assert schema["properties"]["looks_like_injection"] == {"type": "boolean"}
+
+
+def test_calls_are_spaced_to_stay_under_the_rate_limit():
+    client, _, clock = gemini([good_reply()] * 3, rpm=10)
+    gap = min_gap_seconds(10)
+    assert gap == pytest.approx(6.6)  # 60 s / 10, plus a 10% margin
+
+    client.generate("s", "u")
+    assert clock.slept == []              # the first call never waits
+    clock.now += 2                        # the call took 2 s
+    client.generate("s", "u")
+    assert clock.slept == [pytest.approx(gap - 2)]
+    clock.now += 30                       # a long pause: no need to wait
+    client.generate("s", "u")
+    assert len(clock.slept) == 1
+
+
+def test_a_429_counts_as_a_failed_try_and_is_spaced_too():
+    quota = errors.ClientError(429, {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED",
+                                               "message": "quota exceeded"}})
+    client, models, clock = gemini([quota, good_reply()])
+    result = analyze(make_case(), client)
+    assert result.problems == ["the model call failed (ClientError 429)"]
+    assert result.analysis is not None and result.attempts == 2
+    assert clock.slept == [pytest.approx(min_gap_seconds(10))]  # the retry waited its turn
+
+
+def test_two_429s_fall_back_to_no_analysis():
+    quota = errors.ClientError(429, {"error": {"code": 429, "status": "RESOURCE_EXHAUSTED"}})
+    client, _, _ = gemini([quota, quota])
+    result = analyze(make_case(), client)
+    assert result.analysis is None
+    assert len(result.problems) == 2
+
+
+def test_missing_api_key_is_a_clear_error(monkeypatch, tmp_path):
+    monkeypatch.delenv("GEMINI_API_KEY", raising=False)
+    monkeypatch.setattr("src.brain.ENV_FILE", tmp_path / "no.env")
+    with pytest.raises(RuntimeError, match="GEMINI_API_KEY is missing"):
+        GeminiClient()

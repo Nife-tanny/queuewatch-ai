@@ -13,14 +13,28 @@ The model gets:
 It must reply with one JSON object. A bad reply gets one more try; a second
 bad reply means no analysis: the caller writes a report and takes no action.
 
-This file has mock mode only for now: MockClient stands in for Gemini.
-Any client works if it has generate(system, user) -> reply text.
+Two clients, both with generate(system, user) -> reply text:
+- MockClient: canned replies, no network. For tests and offline runs.
+- GeminiClient: the real model, in JSON mode with a response schema,
+  temperature 0, a 60-second timeout, no hidden retries, and a minimum gap
+  between calls to stay under the free tier's requests-per-minute limit.
+
+One manual call on a sample OTP incident (prints the raw reply):
+    python -m src.brain
 """
 
 import json
+import os
 import re
 import secrets
+import sys
+import time
 from dataclasses import dataclass, field
+from pathlib import Path
+
+from dotenv import load_dotenv
+from google import genai
+from google.genai import types
 
 from src.impact import Impact
 from src.sanitize import check_injection
@@ -203,8 +217,10 @@ def analyze(case, client, trace=None, nonce=None):
 
         try:
             reply = client.generate(prompt.system, user)
-        except Exception as error:  # timeout, network, quota...: counts as a bad try
-            analysis, problem = None, f"the model call failed ({type(error).__name__})"
+        except Exception as error:  # timeout, network, 429 quota...: counts as a bad try
+            code = getattr(error, "code", None)  # Gemini errors carry the HTTP status
+            label = type(error).__name__ + (f" {code}" if code else "")
+            analysis, problem = None, f"the model call failed ({label})"
         else:
             analysis, problem = validate(reply)
 
@@ -291,3 +307,149 @@ class MockClient:
         block = re.search(r"<<<UNTRUSTED_ERROR_TEXT_\w+>>>(.*)<<<END_UNTRUSTED", user, re.DOTALL)
         reply["looks_like_injection"] = bool(block and check_injection(block.group(1)))
         return json.dumps(reply)
+
+
+# --- Real mode: Gemini --------------------------------------------------------
+
+MODEL = "gemini-3.8-flash"
+TIMEOUT_MS = 60_000  # give up after 60 seconds, as in hello_gemini.py
+HTTP_ATTEMPTS = 1    # 1 = no hidden retries inside the library
+
+# Google doesn't publish free-tier numbers for this model in its docs: they
+# are per project and shown only on https://aistudio.google.com/rate-limit.
+# 10 requests per minute is a cautious guess. Change it with --rpm once you
+# have read your own project's number there.
+ASSUMED_RPM = 10
+RATE_MARGIN = 1.1    # 10% slower than the limit, to be safe
+
+ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
+
+
+def min_gap_seconds(rpm):
+    """Seconds between the starts of two calls to stay under rpm per minute."""
+    return 60 / rpm * RATE_MARGIN
+
+
+def reply_schema():
+    """The JSON schema Gemini must follow. Built from the same lists that
+    validate() checks, so the two can't drift apart. validate() still checks
+    every reply: the schema guides the model, validate() is the gate."""
+    text = {"type": "string", "minLength": 1, "maxLength": MAX_FIELD_LENGTH}
+    return {
+        "type": "object",
+        "properties": {
+            "what_broke": text,
+            "likely_cause": text,
+            "severity": {"type": "string", "enum": list(SEVERITIES)},
+            "proposed_action": {"type": "string", "enum": list(SUGGESTIONS)},
+            "reason": text,
+            "looks_like_injection": {"type": "boolean"},
+        },
+        "required": list(REPLY_FIELDS),
+        "additionalProperties": False,
+    }
+
+
+def make_genai_client():
+    """A Gemini client using the key from .env. The key is read here and
+    nowhere else, handed to the library, and never logged or put in a prompt."""
+    load_dotenv(ENV_FILE)
+    api_key = os.getenv("GEMINI_API_KEY")
+    if not api_key:
+        raise RuntimeError("GEMINI_API_KEY is missing. Copy .env.example to .env and add your key.")
+    return genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(
+            timeout=TIMEOUT_MS,
+            retry_options=types.HttpRetryOptions(attempts=HTTP_ATTEMPTS),
+        ),
+    )
+
+
+class GeminiClient:
+    """The real model.
+
+    rpm:   requests per minute to stay under; sets the minimum gap.
+    say:   the live monitor, to show when it waits.
+    client, sleep, clock: replaced in tests, so no network is needed.
+    """
+
+    def __init__(self, rpm=ASSUMED_RPM, say=None, client=None,
+                 sleep=time.sleep, clock=time.monotonic):
+        self.client = client if client is not None else make_genai_client()
+        self.rpm = rpm
+        self.gap = min_gap_seconds(rpm)
+        self.say = say or (lambda kind, text: None)
+        self.sleep = sleep
+        self.clock = clock
+        self.last_start = None
+
+    def generate(self, system, user):
+        # Wait until at least `gap` seconds after the previous call started.
+        # Every call counts, including failed ones and the "ask once more" try.
+        if self.last_start is not None:
+            wait = self.last_start + self.gap - self.clock()
+            if wait > 0:
+                self.say("brain", f"waiting {wait:.1f} s to stay under {self.rpm} requests/minute")
+                self.sleep(wait)
+        self.last_start = self.clock()
+
+        # Errors (a 429 quota error, a timeout...) are not caught here:
+        # analyze() counts them as a failed try.
+        response = self.client.models.generate_content(
+            model=MODEL,
+            contents=user,
+            config=types.GenerateContentConfig(
+                system_instruction=system,
+                temperature=0,
+                response_mime_type="application/json",
+                response_json_schema=reply_schema(),
+            ),
+        )
+        return response.text
+
+
+# --- One manual call ------------------------------------------------------------
+
+def sample_case():
+    """A sample OTP outage incident, like INC-004 in the otp_outage demo."""
+    from src.scenarios import SMTP_ERROR
+    from src.sanitize import clean
+    from src.impact import business_meaning
+    return Case(
+        incident_id="INC-004",
+        job_type="send_otp_email",
+        error_kind="SMTPConnectError",
+        business_meaning=business_meaning("send_otp_email"),
+        impact=Impact(failed_jobs=34, still_failed=34, customers=34, money_at_risk_cents=0,
+                      needs_reconciliation=0, needs_reconciliation_cents=0),
+        error_samples=[clean(SMTP_ERROR).text],
+    )
+
+
+def main():
+    sys.stdout.reconfigure(errors="replace")  # never crash on printing a character
+    try:
+        client = GeminiClient()
+    except RuntimeError as error:
+        print(error)
+        return 1
+    prompt = build_prompt(sample_case())
+    start = time.monotonic()
+    try:
+        raw = client.generate(prompt.system, prompt.user)
+    except Exception as error:
+        code = getattr(error, "code", None)
+        print(f"The call failed: {type(error).__name__}" + (f" {code}" if code else ""))
+        return 1
+    print(f"Model {MODEL}, temperature 0, JSON mode, {time.monotonic() - start:.1f} s")
+    print("--- raw reply ---")
+    print(raw)
+    print("--- validate() ---")
+    analysis, problem = validate(raw)
+    print("accepted" if analysis else f"rejected: {problem}")
+    return 0 if analysis else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
