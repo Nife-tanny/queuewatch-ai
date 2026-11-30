@@ -229,3 +229,6 @@ agent.pid
 # Approval files are live state, never committed
 approvals/*
 !approvals/.gitkeep
+
+# Reports are rewritten on every run; examples/ keeps a committed sample
+reports/
