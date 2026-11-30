@@ -202,10 +202,17 @@ class Actions:
     # --- Human decisions -----------------------------------------------------
 
     def process_approvals(self):
-        """Read the humans' decisions from the folders, then carry out approved ones."""
+        """Read the humans' decisions from the folders, then carry out approved ones.
+
+        Returns the request rows that changed (as dicts), so the caller can
+        update the reports they belong to.
+        """
+        changed = []
         for folder in ("approved", "rejected"):
             for path in sorted((self.approvals_dir / folder).glob("*")):
-                self.read_decision(path, folder)
+                row = self.read_decision(path, folder)
+                if row:
+                    changed.append(row)
         self.conn.commit()
 
         approved = self.conn.execute(
@@ -218,13 +225,16 @@ class Actions:
             if decision.allowed:
                 self.set_status(row["id"], "executed")
             elif self.stop_file.exists():
-                return  # stopped: leave it approved; nothing runs until reset
+                return changed  # stopped: leave it approved; nothing runs until reset
             else:
                 # e.g. the outage recovered before the human approved: drop it.
                 self.set_status(row["id"], "denied", reason=decision.reason)
             self.conn.commit()
+            changed.append(dict(row))
+        return changed
 
     def read_decision(self, path, folder):
+        """Apply one decision file. Returns the request row if it changed, else None."""
         match = APPROVAL_FILE.fullmatch(path.name)
         row = None
         if match:
@@ -236,10 +246,11 @@ class Actions:
                 self.trace.log("approval_file_ignored", file=path.name,
                                reason="not a request this agent made")
                 self.say("deny", f"ignored approval file {path.name}: not a request this agent made")
-            return
+            return None
         if row["status"] != "requested":
-            return  # already handled on an earlier pass
+            return None  # already handled on an earlier pass
         self.set_status(row["id"], folder)  # 'approved' or 'rejected'
         self.trace.log("approval_decided", approval_id=row["approval_id"], decision=folder,
                        action=row["action"], target=row["target"])
         self.say("approval", f"{row['approval_id']} {folder} by a human")
+        return dict(row)

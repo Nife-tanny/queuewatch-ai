@@ -161,13 +161,15 @@ def test_approved_pause_is_carried_out(shop):
     outage = open_otp_outage(shop.conn)
     shop.perform("request_pause", "queue:otp_emails", outage)
     move(shop, "APR-001", "approved")
-    shop.process_approvals()
+    changed = shop.process_approvals()
 
     assert queue_status(shop) == "paused"
     assert [(r["action"], r["status"]) for r in rows(shop)] == [
         ("request_pause", "executed"), ("pause_queue", "executed"),
     ]
-    shop.process_approvals()  # a second pass does nothing more
+    assert {r["approval_id"] for r in changed} == {"APR-001"}
+    assert changed[0]["outage_id"] == outage   # so the caller knows which report to update
+    assert shop.process_approvals() == []      # a second pass does nothing more
     assert len(rows(shop)) == 2
 
 
