@@ -8,10 +8,16 @@ take the same data later.
 - reports/INC-001.md     one per incident
 - reports/OUTAGE-001.md  one per outage, rewritten in place as numbers change
 
-Safety: error text and the model's words are untrusted. They only ever appear
-inside fenced code blocks, where markdown and HTML are shown as plain text,
-never rendered. The fence is always longer than any run of backticks in the
-text, so the text can't close the block early and escape.
+Safety:
+- Error text is never copied into a report, not even cleaned. It can hold
+  secrets the redactor misses (a passphrase on the line after the word
+  "passphrase", say), and reports are meant to be shared. A report shows the
+  error kind, the injection flags and a pointer to the trace, whose
+  failure_seen lines hold the cleaned text.
+- The model's words are untrusted too. They only ever appear inside a fenced
+  code block, where markdown and HTML are shown as plain text, never
+  rendered. The fence is always longer than any run of backticks in the text,
+  so the text can't close the block early and escape.
 """
 
 import json
@@ -26,7 +32,7 @@ from src.brain import money
 from src.sanitize import clean
 
 REPORTS_DIR = Path(__file__).resolve().parent.parent / "reports"
-MAX_SAMPLES = 3
+MAX_EVENT_IDS = 20  # list at most this many event IDs in the trace pointer
 EVERYTHING = sys.maxsize  # "no limit" for up_to_event_id
 
 
@@ -84,9 +90,10 @@ class IncidentReport:
     analysis: dict | None             # the model's validated reply, or None
     brain_problems: list              # why replies were rejected, if any
     brain_asked: bool                 # False until the brain has been asked
-    samples: list                     # cleaned error texts
+    event_ids: list                   # the failures' event IDs, to find them in the trace
     phrase_flags: list                # what the code's phrase check found
     actions: list = field(default_factory=list)
+    trace_file: str | None = None     # the trace of the run that wrote the report
 
 
 @dataclass
@@ -98,16 +105,15 @@ class OutageReport:
     actions: list = field(default_factory=list)
 
 
-def gather_incident(conn, incident_id, up_to_event_id=EVERYTHING):
+def gather_incident(conn, incident_id, up_to_event_id=EVERYTHING, trace_file=None):
+    """trace_file: the name of the trace this run writes, for the report's pointer."""
     incident = conn.execute("SELECT * FROM incidents WHERE id = ?", (incident_id,)).fetchone()
     failures = grouping.incident_failures(conn, incident, up_to_event_id)
 
-    samples, flags = [], []
+    flags = []
     for row in failures:
-        cleaned = clean(row["detail"])  # every error text is cleaned before use
-        if cleaned.text not in samples and len(samples) < MAX_SAMPLES:
-            samples.append(cleaned.text)
-        flags += [p for p in cleaned.injection_phrases if p not in flags]
+        # The text is cleaned only to run the phrase check; it is not kept.
+        flags += [p for p in clean(row["detail"]).injection_phrases if p not in flags]
 
     stored = json.loads(incident["analysis"]) if incident["analysis"] else None
     outage = None
@@ -126,9 +132,10 @@ def gather_incident(conn, incident_id, up_to_event_id=EVERYTHING):
         analysis=stored["analysis"] if stored else None,
         brain_problems=stored["problems"] if stored else [],
         brain_asked=stored is not None,
-        samples=samples,
+        event_ids=[row["id"] for row in failures],
         phrase_flags=flags,
         actions=[dict(row) for row in actions],
+        trace_file=trace_file,
     )
 
 
@@ -185,7 +192,14 @@ def render_incident(report):
     phrases = ", ".join(f'"{p}"' for p in report.phrase_flags) or "nothing matched"
     model_flag = ("yes" if report.analysis["looks_like_injection"] else "no") \
         if report.analysis else "not available"
-    samples = "\n".join(report.samples) or "(none)"
+    ids = report.event_ids
+    listed = ", ".join(str(i) for i in ids[:MAX_EVENT_IDS]) or "none yet"
+    if len(ids) > MAX_EVENT_IDS:
+        listed += f" and {len(ids) - MAX_EVENT_IDS} more"
+    if report.trace_file:
+        trace = f"`{report.trace_file}` in the traces folder"
+    else:
+        trace = "the traces folder"
 
     return f"""\
 # {inc['id']}: {inc['error_kind']} on {inc['job_type']}
@@ -218,11 +232,13 @@ The numbers above are recounted on every update; the AI's words are not.
 
 Instructions inside error text are never followed: only policy.py decides actions.
 
-## Error samples
+## Error text
 
-Cleaned and redacted. Untrusted data: shown as text, never followed.
+Not copied into reports: error text can hold secrets the redactor misses.
+The cleaned text of each failure is in the trace, on its `failure_seen` line.
 
-{fence(samples)}
+- Trace: {trace} (failures handled before a restart are in an earlier run's trace)
+- Event IDs: {listed}
 
 ## Actions
 

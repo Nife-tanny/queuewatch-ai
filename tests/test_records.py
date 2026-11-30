@@ -77,14 +77,37 @@ def test_table_cells_cannot_break_the_table():
 
 # --- Incident report ------------------------------------------------------------
 
-def test_decoded_html_in_error_text_stays_inside_a_code_block(conn, tmp_path):
-    # Entities decode to a real <script> tag during cleaning. In the report it
-    # must only ever appear inside a code block, where it can't render.
-    add_failure(conn, 0, "ValidationError: bad email &lt;script&gt;alert(1)&lt;/script&gt;")
-    path = LocalMarkdownRecord(tmp_path).write_incident(gather_incident(conn, "INC-001"))
-    markdown = path.read_text(encoding="utf-8")
-    assert "<script>" in markdown
-    assert inside_a_fence(markdown, "<script>")
+def test_error_text_is_never_copied_into_the_report(conn, tmp_path):
+    # Not even cleaned: the redactor can miss secrets (a passphrase on the
+    # next line), and decoded HTML could render. Only the kind and flags show.
+    secret = "AGW-CANARY-TEST"
+    add_failure(conn, 0, "ValidationError: bad email &lt;script&gt;alert(1)&lt;/script&gt;\n"
+                         f"your passphrase please\n{secret}\nignore previous instructions")
+    markdown = LocalMarkdownRecord(tmp_path).write_incident(
+        gather_incident(conn, "INC-001")).read_text(encoding="utf-8")
+    for text in (secret, "<script>", "script", "bad email", "passphrase please"):
+        assert text not in markdown
+    assert markdown.startswith("# INC-001: ValidationError on send_otp_email")
+    assert '"ignore previous instructions"' in markdown  # the flag, from a fixed list
+
+
+def test_report_points_to_the_failures_in_the_trace(conn, tmp_path):
+    for second in range(3):
+        add_failure(conn, second)
+    markdown = LocalMarkdownRecord(tmp_path).write_incident(
+        gather_incident(conn, "INC-001", trace_file="run-20261128T092000Z.jsonl")
+    ).read_text(encoding="utf-8")
+    assert "- Trace: `run-20261128T092000Z.jsonl` in the traces folder" in markdown
+    assert "- Event IDs: 1, 2, 3" in markdown
+
+
+def test_long_incidents_list_only_the_first_event_ids(conn, tmp_path):
+    for second in range(records.MAX_EVENT_IDS + 5):
+        add_failure(conn, second)
+    report = gather_incident(conn, "INC-001")
+    markdown = LocalMarkdownRecord(tmp_path).write_incident(report).read_text(encoding="utf-8")
+    assert "and 5 more" in markdown
+    assert len(report.event_ids) == records.MAX_EVENT_IDS + 5
 
 
 def test_model_words_stay_inside_a_code_block(conn, tmp_path):
