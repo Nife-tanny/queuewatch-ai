@@ -292,11 +292,15 @@ def test_stop_is_a_latch_until_reset(tmp_path):
     assert steps == ["stop_requested", "start_refused", "start_refused", "reset"]
 
 
-def test_main_refuses_to_run_while_stopped_or_without_mock(tmp_path, monkeypatch):
+def test_main_refuses_to_run_while_stopped_or_without_a_key(tmp_path, monkeypatch):
     monkeypatch.setattr(agent_module, "STOP_FILE", tmp_path / "STOP")
     monkeypatch.setattr(agent_module, "PID_FILE", tmp_path / "agent.pid")
     monkeypatch.setattr(agent_module, "TRACES_DIR", tmp_path / "traces")
-    assert agent_module.main(["run"]) == 2                 # no real Gemini client yet
+
+    def no_key(**kwargs):
+        raise RuntimeError("GEMINI_API_KEY is missing.")
+    monkeypatch.setattr(agent_module.brain, "GeminiClient", no_key)
+    assert agent_module.main(["run"]) == 2                 # real mode, but no key
     assert agent_module.main(["stop"]) == 0
     assert agent_module.main(["run", "--mock"]) == 1       # STOP is set
     assert agent_module.main(["reset"]) == 0

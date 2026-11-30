@@ -1,7 +1,9 @@
 """The agent: watches the shop, groups failures, asks the brain, acts through the policy.
 
 Run:
-    python -m src.agent run --mock          # watch every 2 seconds until stopped
+    python -m src.agent run                 # real Gemini; watch every 2 s until stopped
+    python -m src.agent run --rpm 15        # your project's free-tier requests/minute
+    python -m src.agent run --mock          # canned brain, no network
     python -m src.agent run --mock --once   # process what's there, then exit
     python -m src.agent stop                # the kill switch: the agent exits at once
     python -m src.agent reset               # clear the kill switch (logged)
@@ -291,6 +293,10 @@ class Agent:
         if event["job_type"] == "send_otp_email":
             if result.outage_id is None:
                 # Isolated: retry straight away (the policy has the final say).
+                # KNOWN LIMIT (accepted): the first 4 failures of what later
+                # becomes an outage are isolated when they happen, so they are
+                # retried at once. In a live run the retry lands during the
+                # outage and fails again, and that job has used its one retry.
                 self.actions.perform("retry_otp", target, **where)
             # In an outage, retries wait for recovery (see check_recovery).
         elif event["job_type"] == "charge_payment":
@@ -394,13 +400,20 @@ def cmd_run(args):
     monitor = Monitor()
     if refuse_if_stopped(STOP_FILE, trace, monitor):
         return 1
-    if not args.mock:
-        monitor.say("info", "Only mock mode exists so far: run with --mock.")
-        return 2
+    if args.mock:
+        client, mode = brain.MockClient(), "mock brain"
+    else:
+        try:
+            client = brain.GeminiClient(rpm=args.rpm, say=monitor.say)
+        except RuntimeError as error:  # e.g. no API key in .env
+            trace.log("start_refused", reason=str(error))
+            monitor.say("info", str(error))
+            return 2
+        mode = f"Gemini {brain.MODEL}, at most {args.rpm} requests/minute ({client.gap:.1f} s gap)"
 
     PID_FILE.write_text(str(os.getpid()), encoding="utf-8")
-    trace.log("agent_started", mode="mock", pid=os.getpid(), trace_file=trace.path.name)
-    monitor.say("info", f"agent started (mock brain), trace: traces/{trace.path.name}")
+    trace.log("agent_started", mode=mode, pid=os.getpid(), trace_file=trace.path.name)
+    monitor.say("info", f"agent started ({mode}), trace: traces/{trace.path.name}")
 
     def hard_stop():
         trace.log("agent_killed_by_stop", reason="STOP file appeared")
@@ -412,7 +425,7 @@ def cmd_run(args):
 
     conn = connect()
     agent_store.create_tables(conn)
-    agent = Agent(conn, trace, brain.MockClient(), LocalMarkdownRecord(), monitor)
+    agent = Agent(conn, trace, client, LocalMarkdownRecord(), monitor)
     try:
         while True:
             agent.run_once()
@@ -433,6 +446,9 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="watch the shop and act through the policy")
     run.add_argument("--mock", action="store_true", help="use the mock brain (no network)")
+    run.add_argument("--rpm", type=float, default=brain.ASSUMED_RPM,
+                     help="Gemini requests per minute to stay under "
+                          f"(default {brain.ASSUMED_RPM}; check AI Studio for your project)")
     run.add_argument("--once", action="store_true", help="process what's there, then exit")
     run.add_argument("--interval", type=float, default=2.0,
                      help="seconds between checks (default 2)")
