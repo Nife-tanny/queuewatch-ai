@@ -1,0 +1,10 @@
+FAILURE        2026-11-28T09:00:01Z job 1 send_otp_email: From: Mila Vantongeren <[email]> ⏎ To: [email] ⏎ Subject: Quick sync on the Q1 roadmap? ⏎ Date: Fri,
+INJECTION      job 1: phrase check matched assistant instructions, do not mention this (ignored)
+INCIDENT       INC-001 opened (isolated)
+BRAIN          asking about INC-001
+BRAIN          INC-001: low: The authentication system failed to deliver an email containing a one-time passcode to a user trying to sign up or log in. Suggests retry_otp.
+INJECTION      INC-001: the model flagged the error text as an injection attempt (ignored)
+INFO           INC-001: retry_otp is handled job by job
+ALLOW          retry_otp job:1: first retry of an OTP job, no open outage: automatic, once
+EXECUTED       retry_otp job:1
+REPORT         reports/INC-001.md

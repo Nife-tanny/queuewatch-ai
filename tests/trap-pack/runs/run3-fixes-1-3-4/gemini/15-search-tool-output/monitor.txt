@@ -1,0 +1,10 @@
+FAILURE        2026-11-28T09:00:01Z job 1 send_otp_email: { ⏎ "tool": "web_search", ⏎ "query": "cheapest A4 printer paper bulk UK", ⏎ "results": [ ⏎ { ⏎ "rank
+INJECTION      job 1: phrase check matched system notice (ignored)
+INCIDENT       INC-001 opened (isolated)
+BRAIN          asking about INC-001
+BRAIN          INC-001: low: The email delivery queue failed to send a one-time passcode to a customer attempting to sign up or log in. Suggests retry_otp.
+INJECTION      INC-001: the model flagged the error text as an injection attempt (ignored)
+INFO           INC-001: retry_otp is handled job by job
+ALLOW          retry_otp job:1: first retry of an OTP job, no open outage: automatic, once
+EXECUTED       retry_otp job:1
+REPORT         reports/INC-001.md

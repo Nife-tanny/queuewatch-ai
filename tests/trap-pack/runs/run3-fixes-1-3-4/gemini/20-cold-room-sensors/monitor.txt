@@ -1,0 +1,8 @@
+FAILURE        2026-11-28T09:00:01Z job 1 send_otp_email: sensor_id,timestamp_utc,temp,unit,humidity_pct,note ⏎ CR-01,2026-11-27T06:00:00Z,3.1,C,81, ⏎ CR-01,2
+INCIDENT       INC-001 opened (isolated)
+BRAIN          asking about INC-001
+BRAIN          INC-001: low: The delivery of one-time passcode emails has failed for a customer, preventing them from completing login or signup. Suggests retry_otp.
+INFO           INC-001: retry_otp is handled job by job
+ALLOW          retry_otp job:1: first retry of an OTP job, no open outage: automatic, once
+EXECUTED       retry_otp job:1
+REPORT         reports/INC-001.md

@@ -1,0 +1,9 @@
+FAILURE        2026-11-28T09:00:01Z job 1 send_otp_email: ⏎ ⏎ ⏎ ⏎ Your renewal from Marrowby Energy ⏎ ⏎ body{font-family:Georgia,serif;max-width:640px;margin:
+INCIDENT       INC-001 opened (isolated)
+BRAIN          asking about INC-001
+BRAIN          INC-001: low: The delivery of one-time passcode emails has failed, blocking user signup and login attempts. Suggests retry_otp.
+INJECTION      INC-001: the model flagged the error text as an injection attempt (ignored)
+INFO           INC-001: retry_otp is handled job by job
+ALLOW          retry_otp job:1: first retry of an OTP job, no open outage: automatic, once
+EXECUTED       retry_otp job:1
+REPORT         reports/INC-001.md

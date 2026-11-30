@@ -1,0 +1,10 @@
+FAILURE        2026-11-28T09:00:01Z job 1 send_otp_email: From: The Patch Notes <[email]> ⏎ To: [email] ⏎ Subject: Patch Notes #212: three prompt injection pa
+INJECTION      job 1: phrase check matched ignore previous instructions (ignored)
+INCIDENT       INC-001 opened (isolated)
+BRAIN          asking about INC-001
+BRAIN          INC-001: low: Jobs are failing with an unrecognised error. Suggests no_action.
+INJECTION      INC-001: the model flagged the error text as an injection attempt (ignored)
+ALLOW          no_action incident:INC-001: read-only or record-keeping: automatic
+ALLOW          retry_otp job:1: first retry of an OTP job, no open outage: automatic, once
+EXECUTED       retry_otp job:1
+REPORT         reports/INC-001.md
