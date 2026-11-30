@@ -334,7 +334,8 @@ class Agent:
         if incident_id:
             self.actions.write_report(
                 incident_id,
-                lambda: self.record.write_incident(gather_incident(self.conn, incident_id, up_to)),
+                lambda: self.record.write_incident(gather_incident(
+                    self.conn, incident_id, up_to, trace_file=self.trace.path.name)),
                 t)
         if outage_id:
             self.actions.write_report(
