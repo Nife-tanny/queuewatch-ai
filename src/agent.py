@@ -39,7 +39,7 @@ from pathlib import Path
 from rich.console import Console
 from rich.markup import escape
 
-from src import agent_store, brain, grouping, impact, policy, records
+from src import agent_store, brain, grouping, policy, records
 from src.actions import Actions
 from src.records import LocalMarkdownRecord, gather_incident, gather_outage
 from src.sanitize import clean
@@ -217,20 +217,9 @@ class Agent:
                                  (incident_id,)).fetchone()
 
     def ask_brain(self, incident, event):
-        failures = grouping.incident_failures(self.conn, incident, event["id"])
-        samples = []
-        for row in failures:
-            text = clean(row["detail"]).text
-            if text not in samples:
-                samples.append(text)
-        case = brain.Case(
-            incident_id=incident["id"],
-            job_type=incident["job_type"],
-            error_kind=incident["error_kind"],
-            business_meaning=impact.business_meaning(incident["job_type"]),
-            impact=impact.analyze(self.conn, [row["job_id"] for row in failures]),
-            error_samples=samples,
-        )
+        # The same counting the manual call uses (python -m src.brain).
+        case = brain.case_for_incident(self.conn, incident, event["id"])
+        samples = case.error_samples
         self.say("brain", f"asking about {incident['id']}")
         result = brain.analyze(case, self.client, self.trace)
 
