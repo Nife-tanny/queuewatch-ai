@@ -31,7 +31,7 @@ def business_meaning(job_type):
 class Impact:
     """The counted impact of a group of failed jobs."""
     failed_jobs: int                 # distinct jobs that failed
-    still_failed: int                # of those, how many are still 'failed' now
+    still_failed: int                # of those, how many aren't fixed yet (not 'done')
     customers: int                   # distinct customers affected
     money_at_risk_cents: int         # payments still failed and NOT charged
     needs_reconciliation: int        # payments still failed but the ledger shows a charge
@@ -59,7 +59,8 @@ def analyze(conn, job_ids):
 
     job_ids: the IDs of jobs that failed (repeats are counted once).
     A job may have been fixed since (e.g. an OTP retry worked); it still counts
-    as a failed job, but not as "still failed" or as money at risk.
+    as a failed job, but not as "still failed" or as money at risk. A job put
+    back to 'pending' for a retry is not fixed yet, so it still counts.
     """
     job_ids = sorted(set(job_ids))
     if not job_ids:
@@ -77,8 +78,10 @@ def analyze(conn, job_ids):
 
     for row in rows:
         customers.add(row["customer_id"])
-        if row["status"] != "failed":
+        if row["status"] == "done":
             continue  # fixed since: not at risk any more
+        # 'failed', or 'pending'/'running' while it waits for its retry:
+        # not fixed until the retry has actually worked.
         still_failed += 1
 
         if row["job_type"] != "charge_payment":

@@ -85,3 +85,12 @@ def test_business_map_covers_every_job_type():
 
 def test_unknown_job_type_gets_a_fallback():
     assert "Unknown job type" in business_meaning("ship_parcel")
+
+
+def test_job_waiting_for_its_retry_is_not_fixed_yet(conn):
+    # Job 11 (uncharged timeout) was approved for a retry and is back to
+    # 'pending'. Until the retry works it is still broken and still at risk.
+    conn.execute("UPDATE jobs SET status = 'pending' WHERE id = 11")
+    impact = analyze(conn, [11])
+    assert impact.still_failed == 1
+    assert impact.money_at_risk_cents == 2500
