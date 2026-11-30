@@ -230,8 +230,11 @@ Reply again with only the JSON object described in your instructions.
 """
 
 
-def analyze(case, client, trace=None, nonce=None):
+def analyze(case, client, trace=None, nonce=None, event_time=None):
     """Ask the model about one incident. Returns a BrainResult.
+
+    event_time: the shop time of the failure that prompted the question,
+    written on every trace line this makes.
 
     Up to two tries. If both fail, analysis is None and the caller must
     fall back to writing a report and taking no action.
@@ -244,7 +247,7 @@ def analyze(case, client, trace=None, nonce=None):
         if problems:
             user += RETRY_NOTE.format(problem=problems[-1])
         if trace:
-            trace.log("brain_request", incident_id=case.incident_id, attempt=attempt)
+            trace.log("brain_request", event_time=event_time, incident_id=case.incident_id, attempt=attempt)
 
         try:
             reply = client.generate(prompt.system, user)
@@ -257,17 +260,17 @@ def analyze(case, client, trace=None, nonce=None):
 
         if analysis is not None:
             if trace:
-                trace.log("brain_reply_valid", incident_id=case.incident_id,
+                trace.log("brain_reply_valid", event_time=event_time, incident_id=case.incident_id,
                           attempt=attempt, analysis=analysis)
             return BrainResult(analysis, attempt, problems)
 
         problems.append(problem)
         if trace:
-            trace.log("brain_reply_invalid", incident_id=case.incident_id,
+            trace.log("brain_reply_invalid", event_time=event_time, incident_id=case.incident_id,
                       attempt=attempt, problem=problem)
 
     if trace:
-        trace.log("brain_fallback", incident_id=case.incident_id,
+        trace.log("brain_fallback", event_time=event_time, incident_id=case.incident_id,
                   reason="no valid reply after two tries: report only, no action")
     return BrainResult(None, MAX_ATTEMPTS, problems)
 
@@ -342,16 +345,16 @@ class MockClient:
 
 # --- Real mode: Gemini --------------------------------------------------------
 
-MODEL = "gemini-3.8-flash"  # the default; GEMINI_MODEL in .env overrides it
+MODEL = "gemini-3.5-flash-lite"  # the default; GEMINI_MODEL in .env overrides it
 MODEL_NAME = re.compile(r"[a-z0-9][a-z0-9.-]{0,79}")
 TIMEOUT_MS = 60_000  # give up after 60 seconds, as in hello_gemini.py
 HTTP_ATTEMPTS = 1    # 1 = no hidden retries inside the library
 
-# Google doesn't publish free-tier numbers for this model in its docs: they
-# are per project and shown only on https://aistudio.google.com/rate-limit.
-# 10 requests per minute is a cautious guess. Change it with --rpm once you
-# have read your own project's number there.
-ASSUMED_RPM = 10
+# Free-tier limits are per project and shown only on
+# https://aistudio.google.com/rate-limit. For gemini-3.5-flash-lite this
+# project has 15 requests per minute and 500 per day. Another project or
+# model may differ: set GEMINI_MODEL in .env and --rpm to match.
+FREE_TIER_RPM = 15
 RATE_MARGIN = 1.1    # 10% slower than the limit, to be safe
 
 ENV_FILE = Path(__file__).resolve().parent.parent / ".env"
@@ -386,7 +389,7 @@ def configured_model():
     """The model to use: GEMINI_MODEL from .env if set, else MODEL.
 
     Together with make_genai_client(), the only places that read the
-    environment. The name must look like a model name (e.g. gemini-3.8-flash).
+    environment. The name must look like a model name (e.g. gemini-3.5-flash-lite).
     """
     load_dotenv(ENV_FILE)
     name = os.getenv("GEMINI_MODEL", "").strip() or MODEL
@@ -420,7 +423,7 @@ class GeminiClient:
     client, sleep, clock: replaced in tests, so no network is needed.
     """
 
-    def __init__(self, rpm=ASSUMED_RPM, say=None, client=None,
+    def __init__(self, rpm=FREE_TIER_RPM, say=None, client=None,
                  sleep=time.sleep, clock=time.monotonic, model=None):
         self.model = model or configured_model()
         self.client = client if client is not None else make_genai_client()

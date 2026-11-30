@@ -278,7 +278,7 @@ def test_request_uses_json_mode_schema_and_temperature_0(no_env_file):
     assert client.generate(prompt.system, prompt.user) == good_reply()
     request = models.requests[0]
     config = request["config"]
-    assert request["model"] == "gemini-3.8-flash"
+    assert request["model"] == "gemini-3.5-flash-lite"
     assert request["contents"] == prompt.user          # the incident data
     assert config.system_instruction == prompt.system  # the rules, separately
     assert config.temperature == 0
@@ -347,7 +347,7 @@ def no_env_file(monkeypatch, tmp_path):
 
 
 def test_default_model_when_gemini_model_is_not_set(no_env_file):
-    assert configured_model() == "gemini-3.8-flash"
+    assert configured_model() == "gemini-3.5-flash-lite"
 
 
 def test_gemini_model_overrides_the_default(no_env_file, monkeypatch):
@@ -360,7 +360,7 @@ def test_gemini_model_overrides_the_default(no_env_file, monkeypatch):
 
 def test_empty_gemini_model_means_the_default(no_env_file, monkeypatch):
     monkeypatch.setenv("GEMINI_MODEL", "  ")
-    assert configured_model() == "gemini-3.8-flash"
+    assert configured_model() == "gemini-3.5-flash-lite"
 
 
 def test_odd_model_names_are_refused(no_env_file, monkeypatch):
@@ -407,3 +407,18 @@ def test_sample_case_is_counted_at_the_incidents_first_failure():
     assert event_time == "2026-11-28T09:20:21Z"
     # At its first failure, INC-004 has exactly one failed job.
     assert case.impact == Impact(1, 1, 1, 0, 0, 0)
+
+
+def test_default_rate_limit_is_the_free_tier_with_a_margin():
+    from src.brain import FREE_TIER_RPM
+    assert FREE_TIER_RPM == 15
+    assert min_gap_seconds(FREE_TIER_RPM) == pytest.approx(4.4)  # 60 / 15, plus 10%
+
+
+def test_brain_trace_lines_carry_the_event_time(tmp_path):
+    trace = Trace(folder=tmp_path)
+    analyze(make_case(), MockClient(["bad", "bad"]), trace=trace,
+            event_time="2026-11-28T09:20:21Z")
+    lines = [json.loads(line) for line in trace.path.read_text(encoding="utf-8").splitlines()]
+    assert len(lines) == 5
+    assert {line["event_time"] for line in lines} == {"2026-11-28T09:20:21Z"}
