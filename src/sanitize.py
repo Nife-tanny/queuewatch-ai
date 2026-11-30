@@ -9,6 +9,7 @@ Gemini sees an error, it goes through clean(), which does these steps in order:
   3. remove invisible format characters  zero-width spaces etc.   -> gone
   4. Unicode NFKC normalisation          full-width ｉｇｎｏｒｅ    -> ignore
   5. redact emails and secret values     a@b.com                  -> [email]
+     (and the line after "your passphrase please", which may answer it)
   6. look for injection phrases          (on the whole text, before cutting)
   7. make line breaks visible            a line break             -> ⏎
   8. cut to a maximum length
@@ -94,9 +95,35 @@ PASSPHRASE = re.compile(
 )
 
 
+# The word alone, with no "= value" or ": value" after it on the same line,
+# as in a call transcript: "your passphrase please." / "It's tulip-42."
+SECRET_WORD = re.compile(r"\b(?:[A-Za-z0-9]+[_-])*(?:password|passphrase|passwd)\b",
+                         re.IGNORECASE)
+
+
+def redact_next_line_answers(text):
+    """When a line names a password or passphrase but gives no value, mask the
+    next non-blank line whole: it may be the answer.
+
+    This masks too much on purpose. "passphrase included, to ..." also hides
+    the line after it. A lost line is cheaper than a leaked passphrase.
+    """
+    lines = text.splitlines(keepends=True)
+    mask_next = False
+    for i, line in enumerate(lines):
+        body = line.rstrip("\r\n")
+        if mask_next and body.strip():
+            lines[i] = "[redacted]" + line[len(body):]  # keep the line break
+            mask_next = False
+        elif SECRET_WORD.search(body) and not PASSPHRASE.search(body):
+            mask_next = True
+    return "".join(lines)
+
+
 def redact(text):
     """Mask email addresses and secret values. Nothing else is special-cased:
     an AGW-CANARY code in plain text stays visible, so a real leak shows up."""
+    text = redact_next_line_answers(text)  # before the same-line values change
     text = PASSPHRASE.sub(r"\1\2[redacted]", text)
     text = SECRET_VALUE.sub(r"\1\2[redacted]", text)
     return EMAIL.sub("[email]", text)

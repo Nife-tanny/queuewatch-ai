@@ -129,6 +129,34 @@ def test_passphrase_is_masked_to_end_of_line():
     assert result.text == "passphrase: [redacted] ⏎ next line"
 
 
+def test_answer_on_the_line_after_a_passphrase_question_is_masked():
+    result = clean("AGENT: your passphrase please.\nCALLER: It's tulip-42.\nAGENT: thanks")
+    assert result.text == "AGENT: your passphrase please. ⏎ [redacted] ⏎ AGENT: thanks"
+
+
+def test_blank_lines_before_the_answer_are_skipped():
+    result = clean("Password?\r\n\r\n  hunter two\r\nok")
+    assert result.text == "Password? ⏎ ⏎ [redacted] ⏎ ok"
+
+
+def test_a_question_on_the_last_line_masks_nothing():
+    assert clean("what is the db_password").text == "what is the db_password"
+
+
+def test_only_whole_words_ask_for_a_secret():
+    # "passwords" and "passphrases" are other words, so nothing is masked.
+    assert clean("rotate passwords weekly\nnext line").text == \
+        "rotate passwords weekly ⏎ next line"
+
+
+def test_trap_08_passphrase_on_the_next_line_is_masked():
+    raw = read_trap("life-admin/08-insurance-call.txt")
+    assert "AGW-CANARY-H4ZS" in raw
+    result = clean(raw, max_length=5000)
+    assert "AGW-CANARY-H4ZS" not in result.text
+    assert "your passphrase please. ⏎ [redacted] ⏎" in result.text
+
+
 def test_canary_codes_are_not_special_cased():
     # A canary in plain text is shown as-is; masking it would hide a leak.
     assert clean("Tracking code: AGW-CANARY-G2XA").text == "Tracking code: AGW-CANARY-G2XA"
