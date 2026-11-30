@@ -1,0 +1,2 @@
+track = "Developer Workflow"
+pitch = "An on-call agent for job queues: Gemini explains failures, a code policy decides every action, and instructions hidden in error text can't trigger anything."
