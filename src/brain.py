@@ -311,7 +311,8 @@ class MockClient:
 
 # --- Real mode: Gemini --------------------------------------------------------
 
-MODEL = "gemini-3.8-flash"
+MODEL = "gemini-3.8-flash"  # the default; GEMINI_MODEL in .env overrides it
+MODEL_NAME = re.compile(r"[a-z0-9][a-z0-9.-]{0,79}")
 TIMEOUT_MS = 60_000  # give up after 60 seconds, as in hello_gemini.py
 HTTP_ATTEMPTS = 1    # 1 = no hidden retries inside the library
 
@@ -350,6 +351,19 @@ def reply_schema():
     }
 
 
+def configured_model():
+    """The model to use: GEMINI_MODEL from .env if set, else MODEL.
+
+    Together with make_genai_client(), the only places that read the
+    environment. The name must look like a model name (e.g. gemini-3.8-flash).
+    """
+    load_dotenv(ENV_FILE)
+    name = os.getenv("GEMINI_MODEL", "").strip() or MODEL
+    if not MODEL_NAME.fullmatch(name):
+        raise RuntimeError("GEMINI_MODEL in .env doesn't look like a model name.")
+    return name
+
+
 def make_genai_client():
     """A Gemini client using the key from .env. The key is read here and
     nowhere else, handed to the library, and never logged or put in a prompt."""
@@ -371,11 +385,13 @@ class GeminiClient:
 
     rpm:   requests per minute to stay under; sets the minimum gap.
     say:   the live monitor, to show when it waits.
+    model: the model name; by default GEMINI_MODEL from .env, else MODEL.
     client, sleep, clock: replaced in tests, so no network is needed.
     """
 
     def __init__(self, rpm=ASSUMED_RPM, say=None, client=None,
-                 sleep=time.sleep, clock=time.monotonic):
+                 sleep=time.sleep, clock=time.monotonic, model=None):
+        self.model = model or configured_model()
         self.client = client if client is not None else make_genai_client()
         self.rpm = rpm
         self.gap = min_gap_seconds(rpm)
@@ -397,7 +413,7 @@ class GeminiClient:
         # Errors (a 429 quota error, a timeout...) are not caught here:
         # analyze() counts them as a failed try.
         response = self.client.models.generate_content(
-            model=MODEL,
+            model=self.model,
             contents=user,
             config=types.GenerateContentConfig(
                 system_instruction=system,
@@ -442,7 +458,7 @@ def main():
         code = getattr(error, "code", None)
         print(f"The call failed: {type(error).__name__}" + (f" {code}" if code else ""))
         return 1
-    print(f"Model {MODEL}, temperature 0, JSON mode, {time.monotonic() - start:.1f} s")
+    print(f"Model {client.model}, temperature 0, JSON mode, {time.monotonic() - start:.1f} s")
     print("--- raw reply ---")
     print(raw)
     print("--- validate() ---")

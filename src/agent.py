@@ -409,7 +409,7 @@ def cmd_run(args):
             trace.log("start_refused", reason=str(error))
             monitor.say("info", str(error))
             return 2
-        mode = f"Gemini {brain.MODEL}, at most {args.rpm} requests/minute ({client.gap:.1f} s gap)"
+        mode = f"Gemini {client.model}, at most {args.rpm} requests/minute ({client.gap:.1f} s gap)"
 
     PID_FILE.write_text(str(os.getpid()), encoding="utf-8")
     trace.log("agent_started", mode=mode, pid=os.getpid(), trace_file=trace.path.name)

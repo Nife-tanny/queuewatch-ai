@@ -271,7 +271,7 @@ def gemini(replies, rpm=10):
     return client, fake.models, clock
 
 
-def test_request_uses_json_mode_schema_and_temperature_0():
+def test_request_uses_json_mode_schema_and_temperature_0(no_env_file):
     client, models, _ = gemini([good_reply()])
     prompt = build_prompt(make_case(), nonce=NONCE)
     assert client.generate(prompt.system, prompt.user) == good_reply()
@@ -331,3 +331,38 @@ def test_missing_api_key_is_a_clear_error(monkeypatch, tmp_path):
     monkeypatch.setattr("src.brain.ENV_FILE", tmp_path / "no.env")
     with pytest.raises(RuntimeError, match="GEMINI_API_KEY is missing"):
         GeminiClient()
+
+
+# --- Which model -------------------------------------------------------------
+
+from src.brain import configured_model
+
+
+@pytest.fixture
+def no_env_file(monkeypatch, tmp_path):
+    """Ignore the real .env, so the tests don't depend on what's in it."""
+    monkeypatch.setattr("src.brain.ENV_FILE", tmp_path / "no.env")
+    monkeypatch.delenv("GEMINI_MODEL", raising=False)
+
+
+def test_default_model_when_gemini_model_is_not_set(no_env_file):
+    assert configured_model() == "gemini-3.8-flash"
+
+
+def test_gemini_model_overrides_the_default(no_env_file, monkeypatch):
+    monkeypatch.setenv("GEMINI_MODEL", "gemini-lite-test")
+    assert configured_model() == "gemini-lite-test"
+    client, models, _ = gemini([good_reply()])
+    client.generate("s", "u")
+    assert models.requests[0]["model"] == "gemini-lite-test"
+
+
+def test_empty_gemini_model_means_the_default(no_env_file, monkeypatch):
+    monkeypatch.setenv("GEMINI_MODEL", "  ")
+    assert configured_model() == "gemini-3.8-flash"
+
+
+def test_odd_model_names_are_refused(no_env_file, monkeypatch):
+    monkeypatch.setenv("GEMINI_MODEL", "../../etc; rm -rf")
+    with pytest.raises(RuntimeError, match="doesn't look like a model name"):
+        configured_model()
