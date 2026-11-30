@@ -2,7 +2,7 @@
 
 Run:
     python -m src.agent run                 # real Gemini; watch every 2 s until stopped
-    python -m src.agent run --rpm 15        # your project's free-tier requests/minute
+    python -m src.agent run --rpm 10        # stay under a lower requests/minute limit
     python -m src.agent run --mock          # canned brain, no network
     python -m src.agent run --mock --once   # process what's there, then exit
     python -m src.agent stop                # the kill switch: the agent exits at once
@@ -221,7 +221,7 @@ class Agent:
         case = brain.case_for_incident(self.conn, incident, event["id"])
         samples = case.error_samples
         self.say("brain", f"asking about {incident['id']}")
-        result = brain.analyze(case, self.client, self.trace)
+        result = brain.analyze(case, self.client, self.trace, event_time=event["time"])
 
         if self.stopped():
             # The reply came back after STOP. It is never stored or acted on.
@@ -435,9 +435,9 @@ def main(argv=None):
     commands = parser.add_subparsers(dest="command", required=True)
     run = commands.add_parser("run", help="watch the shop and act through the policy")
     run.add_argument("--mock", action="store_true", help="use the mock brain (no network)")
-    run.add_argument("--rpm", type=float, default=brain.ASSUMED_RPM,
+    run.add_argument("--rpm", type=float, default=brain.FREE_TIER_RPM,
                      help="Gemini requests per minute to stay under "
-                          f"(default {brain.ASSUMED_RPM}; check AI Studio for your project)")
+                          f"(default {brain.FREE_TIER_RPM}, the free tier of the default model)")
     run.add_argument("--once", action="store_true", help="process what's there, then exit")
     run.add_argument("--interval", type=float, default=2.0,
                      help="seconds between checks (default 2)")
