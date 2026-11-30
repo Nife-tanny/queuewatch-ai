@@ -101,4 +101,4 @@ These are real gaps, not hypotheticals. The policy is the defence that holds aga
 - **The STOP latch is a file.** Deleting it by hand clears it just like `reset` does, but without the trace line.
 - **At most once, not exactly once.** If the process dies after an action is recorded as `approved` but before it runs, the action is not retried on restart. The row stays `approved` for a human to see.
 - **9 jobs stay failed after the real demo run**: 4 bad email addresses, 4 OTP jobs retried too early, and one retry that hit the 1% background crash rate. See the README.
-- **The committed example reports** in `examples/otp-outage-real/` were written before reports stopped copying error text, so they still contain cleaned error samples.
+- **The demo video was recorded before the Trap Pack fixes,** so the reports it shows still quote cleaned error text. The committed example in `examples/otp-outage-real/` comes from a real run after the fixes, so its reports quote no error text.
