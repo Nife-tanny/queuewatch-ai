@@ -50,6 +50,9 @@ def verdict(action, target, facts, history=()):
 def test_read_only_and_reports_are_automatic():
     assert verdict("inspect_jobs", "queue:otp_emails", otp_queue()) == ALLOW
     assert verdict("write_report", "incident:INC-001", Facts()) == ALLOW
+    assert verdict("write_report", "outage:OUTAGE-001", Facts()) == ALLOW
+    # Only reports can target an outage.
+    assert verdict("retry_otp", "outage:OUTAGE-001", Facts()) == DENY
     assert verdict("no_action", "incident:INC-001", Facts()) == ALLOW
 
 

@@ -27,8 +27,9 @@ STOP_FILE = Path(__file__).resolve().parent.parent / "STOP"
 
 ALLOW, NEEDS_APPROVAL, DENY = "allow", "needs_approval", "deny"
 
-# A target is "job:17", "queue:otp_emails" or "incident:INC-001". Nothing else.
-TARGET = re.compile(r"(job|queue|incident):([A-Za-z0-9_-]{1,40})")
+# A target is "job:17", "queue:otp_emails", "incident:INC-001" or
+# "outage:OUTAGE-001". Nothing else.
+TARGET = re.compile(r"(job|queue|incident|outage):([A-Za-z0-9_-]{1,40})")
 
 
 @dataclass
@@ -195,7 +196,7 @@ def rule_retry_payment(facts, history):
 RULES = {
     "no_action":             (rule_always, ("incident", "queue", "job")),
     "inspect_jobs":          (rule_always, ("incident", "queue", "job")),
-    "write_report":          (rule_always, ("incident",)),
+    "write_report":          (rule_always, ("incident", "outage")),
     "check_ledger":          (rule_check_ledger, ("job",)),
     "retry_otp":             (rule_retry_otp, ("job",)),
     "request_pause":         (rule_request_pause, ("queue",)),
