@@ -9,6 +9,8 @@ How it works: [AGENT.md](AGENT.md). What is enforced in code, and the known limi
 
 **Submission freeze:** the judged version is the commit tagged `agentware-freeze`. Commits made after that tag are not part of the submission. To see exactly what was submitted, run `git checkout agentware-freeze`.
 
+**Demo video:** https://youtu.be/3QPN7i_DVOs. The demo video was recorded before the Trap Pack fixes; current reports no longer quote raw error text.
+
 ## Setup (under 15 minutes)
 
 Tested with Python 3.14.
