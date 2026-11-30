@@ -5,6 +5,9 @@ Gemini explains each incident and suggests an action, but error text reaches it 
 Every step is appended to a JSONL trace in `traces/`, and every incident gets a markdown report.
 
 Agentware 2026, Developer Workflow track.
+How it works: [AGENT.md](AGENT.md). What is enforced in code, and the known limits: [SAFETY.md](SAFETY.md).
+
+**Submission freeze:** the judged version is the commit tagged `agentware-freeze`. Commits made after that tag are not part of the submission. To see exactly what was submitted, run `git checkout agentware-freeze`.
 
 ## Setup (under 15 minutes)
 
